@@ -319,16 +319,14 @@ def build_court_pdf_bytes(form_type: str, data: dict) -> tuple[bytes, str]:
     if form_type == "kamrong":
         raw_tpl = _clean_moradok_from_kamrong_bytes(raw_tpl)
 
+    # รองรับ pypdf 7.0.0+: ต้องนำหน้ากระดาษใส่ใน writer ก่อนสั่ง merge_page
     reader = PdfReader(io.BytesIO(raw_tpl))
     writer = PdfWriter()
+    for p in reader.pages:
+        writer.add_page(p)
 
-    page1 = reader.pages[0]
     overlay1 = PdfReader(packet_p1).pages[0]
-    page1.merge_page(overlay1)
-    writer.add_page(page1)
-
-    for p_idx in range(1, len(reader.pages)):
-        writer.add_page(reader.pages[p_idx])
+    writer.pages[0].merge_page(overlay1)
 
     out_buf = io.BytesIO()
     writer.write(out_buf)
