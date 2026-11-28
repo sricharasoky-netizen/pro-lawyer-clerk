@@ -49,10 +49,10 @@ LINE_CHANNEL_ACCESS_TOKEN = get_secret("LINE_CHANNEL_ACCESS_TOKEN")
 
 ai_client = genai.Client(
     api_key=GOOGLE_API_KEY,
-    http_options=types.HttpOptions(timeout=22000),
+    http_options=types.HttpOptions(timeout=18000),
 )
 
-PRIMARY_MODEL = "gemini-3.8-flash"
+PRIMARY_MODEL = "gemini-2.5-flash"
 
 BASE_CONFIG = types.GenerateContentConfig(
     system_instruction=MASTER_LEGAL_INSTRUCTION,
@@ -96,15 +96,28 @@ handler = WebhookHandler(LINE_CHANNEL_SECRET)
 # COURT PDF GENERATOR (คำฟ้อง / คำร้อง / ใบแต่งทนาย)
 # ==========================================
 
-def to_thai_num(text: str) -> str:
+def to_thai_num(text) -> str:
     """แปลงเลขอารบิกเป็นเลขไทยทั้งหมดตามมาตรฐานศาลยุติธรรม"""
-    return str(text or "").translate(THAI_DIGITS)
+    if text is None:
+        return ""
+    return str(text).translate(THAI_DIGITS)
+
+
+def sget(data: dict, key: str, default: str = "") -> str:
+    """ดึงค่าจาก dict อย่างปลอดภัย แม้ AI ส่งค่า null (None) กลับมา"""
+    if not isinstance(data, dict):
+        return default
+    val = data.get(key)
+    if val is None or str(val).strip().lower() in ("", "none", "null"):
+        return default
+    return str(val).strip()
 
 
 def _register_thai_font() -> str:
     """ลงทะเบียนฟอนต์ TH Sarabun สำหรับเขียนลงบนแบบพิมพ์ศาล PDF"""
     font_candidates = [
         "THSarabunNew.ttf",
+        "THSarabun/THSarabun.ttf",
         "THSarabunPSK.ttf",
         "Sarabun-Regular.ttf",
         r"C:\Windows\Fonts\THSarabunPSK.ttf",
@@ -122,7 +135,7 @@ def _register_thai_font() -> str:
 
 
 def _clean_moradok_from_kamrong_bytes(raw_pdf: bytes) -> bytes:
-    """ลบคำว่า 'ขอจัดการมรดก' ออกจากไฟล์ คำร้อง__Sarabun.pdf อัตโนมัติหากใช้ไฟล์เดิม"""
+    """ลบคำว่า 'ขอจัดการมรดก' ออกจากไฟล์ คำร้อง__Sarabun.pdf อัตโนมัติ"""
     try:
         m = re.search(
             b"(7\\s+0\\s+obj[\\r\\n]+<<[^>]+>>[\\r\\n]+stream\\r?\\n)(.*?)(\\r?\\nendstream)",
@@ -151,6 +164,9 @@ def _clean_moradok_from_kamrong_bytes(raw_pdf: bytes) -> bytes:
 
 def build_court_pdf_bytes(form_type: str, data: dict) -> tuple[bytes, str]:
     """สร้างไฟล์ PDF แบบพิมพ์ศาลตามประเภท: kamfong, kamrong, baitang"""
+    if not isinstance(data, dict):
+        data = {}
+
     font_name = _register_thai_font()
 
     if form_type == "kamfong":
@@ -175,112 +191,121 @@ def build_court_pdf_bytes(form_type: str, data: dict) -> tuple[bytes, str]:
     c1.setFillColorRGB(0.0, 0.08, 0.45)
 
     if form_type == "kamfong":
-        c1.drawString(452, 730, to_thai_num(data.get("black_case_no", "")))
-        c1.drawString(528, 730, to_thai_num(data.get("black_case_year", "")))
-        c1.drawString(325, 680, to_thai_num(data.get("court_name", "")))
-        c1.drawString(306, 655, to_thai_num(data.get("day", "")))
-        c1.drawString(375, 655, to_thai_num(data.get("month", "")))
-        c1.drawString(515, 655, to_thai_num(data.get("year_2digits", "")))
-        c1.drawString(315, 630, to_thai_num(data.get("case_type", "แพ่ง")))
-        c1.drawString(145, 605, to_thai_num(data.get("plaintiff", "")))
-        c1.drawString(145, 553, to_thai_num(data.get("defendant", "")))
-        c1.drawString(182, 509, to_thai_num(data.get("charge_or_claim", "")))
-        c1.drawString(155, 484, to_thai_num(data.get("claim_amount_baht", "")))
-        c1.drawString(355, 484, to_thai_num(data.get("claim_amount_satang", "-")))
+        c1.drawString(452, 730, to_thai_num(sget(data, "black_case_no")))
+        c1.drawString(528, 730, to_thai_num(sget(data, "black_case_year")))
+        c1.drawString(325, 680, to_thai_num(sget(data, "court_name")))
+        c1.drawString(306, 655, to_thai_num(sget(data, "day")))
+        c1.drawString(375, 655, to_thai_num(sget(data, "month")))
+        c1.drawString(515, 655, to_thai_num(sget(data, "year_2digits")))
+        c1.drawString(315, 630, to_thai_num(sget(data, "case_type", "แพ่ง")))
+        c1.drawString(145, 605, to_thai_num(sget(data, "plaintiff")))
+        c1.drawString(145, 553, to_thai_num(sget(data, "defendant")))
+        c1.drawString(182, 509, to_thai_num(sget(data, "charge_or_claim")))
+        c1.drawString(155, 484, to_thai_num(sget(data, "claim_amount_baht")))
+        c1.drawString(355, 484, to_thai_num(sget(data, "claim_amount_satang", "-")))
         c1.drawString(
-            178, 459, to_thai_num(data.get("plaintiff_full", data.get("plaintiff", "")))
+            178, 459, to_thai_num(sget(data, "plaintiff_full", sget(data, "plaintiff")))
         )
-        c1.drawString(472, 434, to_thai_num(data.get("plaintiff_race", "ไทย")))
-        c1.drawString(112, 410, to_thai_num(data.get("plaintiff_nationality", "ไทย")))
-        c1.drawString(195, 410, to_thai_num(data.get("plaintiff_occupation", "")))
-        c1.drawString(292, 410, to_thai_num(data.get("plaintiff_age", "-")))
-        c1.drawString(418, 410, to_thai_num(data.get("plaintiff_addr_no", "")))
-        c1.drawString(105, 383, to_thai_num(data.get("plaintiff_moo", "")))
-        c1.drawString(200, 383, to_thai_num(data.get("plaintiff_road", "")))
-        c1.drawString(385, 383, to_thai_num(data.get("plaintiff_soi", "")))
-        c1.drawString(135, 358, to_thai_num(data.get("plaintiff_subdistrict", "")))
-        c1.drawString(365, 358, to_thai_num(data.get("plaintiff_district", "")))
-        c1.drawString(115, 333, to_thai_num(data.get("plaintiff_province", "")))
-        c1.drawString(335, 333, to_thai_num(data.get("plaintiff_zipcode", "")))
+        c1.drawString(472, 434, to_thai_num(sget(data, "plaintiff_race", "ไทย")))
+        c1.drawString(112, 410, to_thai_num(sget(data, "plaintiff_nationality", "ไทย")))
+        c1.drawString(195, 410, to_thai_num(sget(data, "plaintiff_occupation")))
+        c1.drawString(292, 410, to_thai_num(sget(data, "plaintiff_age", "-")))
+        c1.drawString(418, 410, to_thai_num(sget(data, "plaintiff_addr_no")))
+        c1.drawString(105, 383, to_thai_num(sget(data, "plaintiff_moo")))
+        c1.drawString(200, 383, to_thai_num(sget(data, "plaintiff_road")))
+        c1.drawString(385, 383, to_thai_num(sget(data, "plaintiff_soi")))
+        c1.drawString(135, 358, to_thai_num(sget(data, "plaintiff_subdistrict")))
+        c1.drawString(365, 358, to_thai_num(sget(data, "plaintiff_district")))
+        c1.drawString(115, 333, to_thai_num(sget(data, "plaintiff_province")))
+        c1.drawString(335, 333, to_thai_num(sget(data, "plaintiff_zipcode")))
         c1.drawString(
-            128, 283, to_thai_num(data.get("defendant_full", data.get("defendant", "")))
+            128, 283, to_thai_num(sget(data, "defendant_full", sget(data, "defendant")))
         )
-        c1.drawString(472, 258, to_thai_num(data.get("defendant_race", "ไทย")))
-        c1.drawString(112, 234, to_thai_num(data.get("defendant_nationality", "ไทย")))
-        c1.drawString(195, 234, to_thai_num(data.get("defendant_occupation", "")))
-        c1.drawString(292, 234, to_thai_num(data.get("defendant_age", "-")))
-        c1.drawString(418, 234, to_thai_num(data.get("defendant_addr_no", "")))
-        c1.drawString(105, 207, to_thai_num(data.get("defendant_moo", "")))
-        c1.drawString(200, 207, to_thai_num(data.get("defendant_road", "")))
-        c1.drawString(385, 207, to_thai_num(data.get("defendant_soi", "")))
-        c1.drawString(135, 182, to_thai_num(data.get("defendant_subdistrict", "")))
-        c1.drawString(365, 182, to_thai_num(data.get("defendant_district", "")))
-        c1.drawString(115, 157, to_thai_num(data.get("defendant_province", "")))
-        c1.drawString(335, 157, to_thai_num(data.get("defendant_zipcode", "")))
+        c1.drawString(472, 258, to_thai_num(sget(data, "defendant_race", "ไทย")))
+        c1.drawString(112, 234, to_thai_num(sget(data, "defendant_nationality", "ไทย")))
+        c1.drawString(195, 234, to_thai_num(sget(data, "defendant_occupation")))
+        c1.drawString(292, 234, to_thai_num(sget(data, "defendant_age", "-")))
+        c1.drawString(418, 234, to_thai_num(sget(data, "defendant_addr_no")))
+        c1.drawString(105, 207, to_thai_num(sget(data, "defendant_moo")))
+        c1.drawString(200, 207, to_thai_num(sget(data, "defendant_road")))
+        c1.drawString(385, 207, to_thai_num(sget(data, "defendant_soi")))
+        c1.drawString(135, 182, to_thai_num(sget(data, "defendant_subdistrict")))
+        c1.drawString(365, 182, to_thai_num(sget(data, "defendant_district")))
+        c1.drawString(115, 157, to_thai_num(sget(data, "defendant_province")))
+        c1.drawString(335, 157, to_thai_num(sget(data, "defendant_zipcode")))
 
-        body_lines = data.get("body_lines", [])
+        body_lines = data.get("body_lines")
+        if not isinstance(body_lines, list):
+            body_lines = [str(body_lines)] if body_lines else []
         p1_y = [82.0, 59.5]
         p1_x = [155.0, 80.0]
         for idx in range(min(2, len(body_lines))):
             c1.drawString(p1_x[idx], p1_y[idx], to_thai_num(body_lines[idx]))
 
     elif form_type == "baitang":
-        c1.drawString(448, 748, to_thai_num(data.get("black_case_no", "")))
-        c1.drawString(522, 748, to_thai_num(data.get("black_case_year", "")))
-        c1.drawString(455, 725, to_thai_num(data.get("red_case_no", "")))
-        c1.drawString(522, 725, to_thai_num(data.get("red_case_year", "")))
-        c1.drawString(355, 702, to_thai_num(data.get("court_name", "")))
-        c1.drawString(358, 679, to_thai_num(data.get("day", "")))
-        c1.drawString(415, 679, to_thai_num(data.get("month", "")))
-        c1.drawString(525, 679, to_thai_num(data.get("year_2digits", "")))
-        c1.drawString(325, 656, to_thai_num(data.get("case_type", "แพ่ง")))
-        c1.drawString(150, 611, to_thai_num(data.get("plaintiff", "")))
-        c1.drawString(150, 543, to_thai_num(data.get("defendant", "")))
-        c1.drawString(125, 520, to_thai_num(data.get("appointing_party", "")))
-        c1.drawString(130, 496, to_thai_num(data.get("lawyer_name", "")))
-        c1.drawString(192, 473, to_thai_num(data.get("lawyer_license", "")))
+        c1.drawString(448, 748, to_thai_num(sget(data, "black_case_no")))
+        c1.drawString(522, 748, to_thai_num(sget(data, "black_case_year")))
+        c1.drawString(455, 725, to_thai_num(sget(data, "red_case_no")))
+        c1.drawString(522, 725, to_thai_num(sget(data, "red_case_year")))
+        c1.drawString(355, 702, to_thai_num(sget(data, "court_name")))
+        c1.drawString(358, 679, to_thai_num(sget(data, "day")))
+        c1.drawString(415, 679, to_thai_num(sget(data, "month")))
+        c1.drawString(525, 679, to_thai_num(sget(data, "year_2digits")))
+        c1.drawString(325, 656, to_thai_num(sget(data, "case_type", "แพ่ง")))
+        c1.drawString(150, 611, to_thai_num(sget(data, "plaintiff")))
+        c1.drawString(150, 543, to_thai_num(sget(data, "defendant")))
+        c1.drawString(
+            125, 520, to_thai_num(sget(data, "appointing_party", sget(data, "defendant")))
+        )
+        c1.drawString(130, 496, to_thai_num(sget(data, "lawyer_name")))
+        c1.drawString(192, 473, to_thai_num(sget(data, "lawyer_license")))
         c1.drawString(
             325,
             297,
-            to_thai_num(data.get("appointing_signer", data.get("appointing_party", ""))),
+            to_thai_num(
+                sget(data, "appointing_signer", sget(data, "appointing_party", sget(data, "defendant")))
+            ),
         )
-        c1.drawString(325, 190, to_thai_num(data.get("lawyer_name", "")))
+        c1.drawString(325, 190, to_thai_num(sget(data, "lawyer_name")))
 
     else:
-        c1.drawString(105, 704, to_thai_num(data.get("petition_title", "คำร้องทั่วไป")))
-        c1.drawString(455, 709, to_thai_num(data.get("black_case_no", "")))
-        c1.drawString(535, 709, to_thai_num(data.get("black_case_year", "")))
-        c1.drawString(455, 674, to_thai_num(data.get("red_case_no", "")))
-        c1.drawString(535, 674, to_thai_num(data.get("red_case_year", "")))
-        c1.drawString(335, 640, to_thai_num(data.get("court_name", "")))
-        c1.drawString(318, 615, to_thai_num(data.get("day", "")))
-        c1.drawString(388, 615, to_thai_num(data.get("month", "")))
-        c1.drawString(525, 615, to_thai_num(data.get("year_2digits", "")))
-        c1.drawString(325, 590, to_thai_num(data.get("case_type", "แพ่ง")))
-        c1.drawString(150, 565, to_thai_num(data.get("plaintiff", "")))
-        c1.drawString(150, 513, to_thai_num(data.get("defendant", "")))
-        c1.drawString(188, 462, to_thai_num(data.get("petitioner_name", "")))
-        c1.drawString(122, 413, to_thai_num(data.get("race", "ไทย")))
-        c1.drawString(190, 413, to_thai_num(data.get("nationality", "ไทย")))
-        c1.drawString(256, 413, to_thai_num(data.get("occupation", "")))
-        c1.drawString(108, 386, to_thai_num(data.get("age", "-")))
-        c1.drawString(215, 386, to_thai_num(data.get("addr_no", "")))
-        c1.drawString(315, 386, to_thai_num(data.get("moo", "")))
-        c1.drawString(395, 386, to_thai_num(data.get("road", "")))
-        c1.drawString(140, 361, to_thai_num(data.get("soi", "")))
-        c1.drawString(302, 361, to_thai_num(data.get("subdistrict", "")))
-        c1.drawString(442, 361, to_thai_num(data.get("district", "")))
-        c1.drawString(120, 336, to_thai_num(data.get("province", "")))
-        c1.drawString(322, 336, to_thai_num(data.get("zipcode", "")))
+        c1.drawString(105, 704, to_thai_num(sget(data, "petition_title", "คำร้องทั่วไป")))
+        c1.drawString(455, 709, to_thai_num(sget(data, "black_case_no")))
+        c1.drawString(535, 709, to_thai_num(sget(data, "black_case_year")))
+        c1.drawString(455, 674, to_thai_num(sget(data, "red_case_no")))
+        c1.drawString(535, 674, to_thai_num(sget(data, "red_case_year")))
+        c1.drawString(335, 640, to_thai_num(sget(data, "court_name")))
+        c1.drawString(318, 615, to_thai_num(sget(data, "day")))
+        c1.drawString(388, 615, to_thai_num(sget(data, "month")))
+        c1.drawString(525, 615, to_thai_num(sget(data, "year_2digits")))
+        c1.drawString(325, 590, to_thai_num(sget(data, "case_type", "แพ่ง")))
+        c1.drawString(150, 565, to_thai_num(sget(data, "plaintiff")))
+        c1.drawString(150, 513, to_thai_num(sget(data, "defendant")))
+        c1.drawString(188, 462, to_thai_num(sget(data, "petitioner_name")))
+        c1.drawString(122, 413, to_thai_num(sget(data, "race", "ไทย")))
+        c1.drawString(190, 413, to_thai_num(sget(data, "nationality", "ไทย")))
+        c1.drawString(256, 413, to_thai_num(sget(data, "occupation")))
+        c1.drawString(108, 386, to_thai_num(sget(data, "age", "-")))
+        c1.drawString(215, 386, to_thai_num(sget(data, "addr_no")))
+        c1.drawString(315, 386, to_thai_num(sget(data, "moo")))
+        c1.drawString(395, 386, to_thai_num(sget(data, "road")))
+        c1.drawString(140, 361, to_thai_num(sget(data, "soi")))
+        c1.drawString(302, 361, to_thai_num(sget(data, "subdistrict")))
+        c1.drawString(442, 361, to_thai_num(sget(data, "district")))
+        c1.drawString(120, 336, to_thai_num(sget(data, "province")))
+        c1.drawString(322, 336, to_thai_num(sget(data, "zipcode")))
 
-        body_lines = data.get("body_lines", [])
+        body_lines = data.get("body_lines")
+        if not isinstance(body_lines, list):
+            body_lines = [str(body_lines)] if body_lines else []
         p1_y = [253.0, 221.5, 190.0, 158.5]
         p1_x = [182.0, 88.0, 88.0, 88.0]
         for idx in range(min(4, len(body_lines))):
             c1.drawString(p1_x[idx], p1_y[idx], to_thai_num(body_lines[idx]))
 
-        if data.get("signer_name"):
-            c1.drawString(315, 34, to_thai_num(data.get("signer_name", "")))
+        signer = sget(data, "signer_name", sget(data, "petitioner_name"))
+        if signer:
+            c1.drawString(315, 34, to_thai_num(signer))
 
     c1.save()
     packet_p1.seek(0)
@@ -342,88 +367,89 @@ def detect_pdf_form_request(user_text: str) -> str | None:
 def generate_court_pdf_reply(
     session_id: str, user_text: str, form_type: str, host_url: str
 ) -> str:
-    """ให้ Gemini สกัดข้อมูลจากบทสนทนาเป็น JSON แล้วหยอดลงแบบพิมพ์ศาล PDF พร้อมส่งลิงก์ดาวน์โหลด"""
-    history = user_histories.get(session_id, [])
-    schema_prompt = (
-        f"คำสั่งจากคุณครู: {user_text}\n\n"
-        f"กรุณาสกัดข้อมูลจากประวัติการสนทนาและคำสั่งข้างต้นเพื่อกรอกลงในแบบพิมพ์ศาล ({form_type}) "
-        "โดยตอบกลับเป็น JSON เท่านั้น (ห้ามมีข้อความอื่นนอก JSON) ตามโครงสร้างดังนี้:\n"
-        "{\n"
-        '  "petition_title": "ชื่อคำร้อง เช่น คำร้องขอเลื่อนคดี",\n'
-        '  "black_case_no": "เช่น พ.๑๒๐๗",\n'
-        '  "black_case_year": "เลข พ.ศ. ๒ หลักท้าย เช่น ๖๗",\n'
-        '  "red_case_no": "เช่น พ.๙๒๔",\n'
-        '  "red_case_year": "เช่น ๖๘",\n'
-        '  "court_name": "ชื่อศาล (ตัดคำว่าศาลออก เช่น จังหวัดสมุทรปราการ)",\n'
-        '  "day": "วันที่ เช่น ๒๘",\n'
-        '  "month": "เดือน เช่น พฤศจิกายน",\n'
-        '  "year_2digits": "เลข พ.ศ. ๒ หลักท้าย เช่น ๖๙",\n'
-        '  "case_type": "แพ่ง หรือ อาญา",\n'
-        '  "plaintiff": "ชื่อโจทก์",\n'
-        '  "defendant": "ชื่อจำเลย",\n'
-        '  "charge_or_claim": "ข้อหาหรือฐานความผิด",\n'
-        '  "claim_amount_baht": "จำนวนทุนทรัพย์",\n'
-        '  "petitioner_name": "ชื่อผู้ร้อง/ทนายผู้ยื่นคำร้อง",\n'
-        '  "occupation": "อาชีพ เช่น ทนายความ",\n'
-        '  "age": "อายุ",\n'
-        '  "addr_no": "บ้านเลขที่",\n'
-        '  "moo": "หมู่ที่",\n'
-        '  "road": "ถนน",\n'
-        '  "soi": "ตรอก/ซอย",\n'
-        '  "subdistrict": "ตำบล/แขวง",\n'
-        '  "district": "อำเภอ/เขต",\n'
-        '  "province": "จังหวัด",\n'
-        '  "zipcode": "รหัสไปรษณีย์",\n'
-        '  "appointing_party": "ชื่อลูกความผู้แต่งทนาย",\n'
-        '  "lawyer_name": "ชื่อทนายความ",\n'
-        '  "lawyer_license": "เลขใบอนุญาตว่าความ",\n'
-        '  "body_lines": ["บรรทัดที่ ๑ (ความยาวไม่เกิน ๗๐ ตัวอักษร)", "บรรทัดที่ ๒", "บรรทัดที่ ๓", "บรรทัดที่ ๔"],\n'
-        '  "signer_name": "ชื่อผู้ลงนามในวงเล็บ"\n'
-        "}"
-    )
+    """ให้ Gemini สกัดข้อมูลอย่างรวดเร็วแล้วหยอดลงแบบพิมพ์ศาล PDF พร้อมส่งลิงก์ดาวน์โหลด"""
+    try:
+        history = user_histories.get(session_id, [])[-4:]
 
-    contents = history + [
-        types.Content(role="user", parts=[types.Part.from_text(text=schema_prompt)])
-    ]
-    parsed_data = {}
-    for model_name in get_candidate_models():
-        try:
-            resp = ai_client.models.generate_content(
-                model=model_name,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    temperature=0.2,
-                ),
+        if form_type == "baitang":
+            fields_desc = (
+                '{"black_case_no":"เช่น พ.๑๒๐๕","black_case_year":"เช่น ๖๗","red_case_no":"","red_case_year":"",'
+                '"court_name":"ตัดคำว่าศาลออก เช่น จังหวัดสมุทรปราการ","day":"๒๘","month":"พฤศจิกายน","year_2digits":"๖๙",'
+                '"case_type":"แพ่ง","plaintiff":"ชื่อโจทก์","defendant":"ชื่อจำเลย",'
+                '"appointing_party":"ชื่อผู้แต่งทนาย","lawyer_name":"ชื่อทนายความ","lawyer_license":"เลขใบอนุญาต"}'
             )
-            raw_json = (
-                (resp.text or "{}").strip().strip("`").removeprefix("json").strip()
+        elif form_type == "kamfong":
+            fields_desc = (
+                '{"black_case_no":"","black_case_year":"","court_name":"ตัดคำว่าศาลออก","day":"","month":"","year_2digits":"",'
+                '"case_type":"แพ่ง","plaintiff":"ชื่อโจทก์","defendant":"ชื่อจำเลย","charge_or_claim":"ข้อหา",'
+                '"claim_amount_baht":"ทุนทรัพย์","plaintiff_addr_no":"","plaintiff_subdistrict":"","plaintiff_district":"",'
+                '"plaintiff_province":"","defendant_addr_no":"","defendant_subdistrict":"","defendant_district":"",'
+                '"defendant_province":"","body_lines":["บรรทัดที่ ๑","บรรทัดที่ ๒"]}'
             )
-            parsed_data = json.loads(raw_json)
-            break
-        except Exception as e:
-            print(f"⚠️ PDF JSON extract warning ({model_name}): {e}")
-            continue
+        else:
+            fields_desc = (
+                '{"petition_title":"เช่น คำร้องขอเลื่อนคดี","black_case_no":"","black_case_year":"","red_case_no":"","red_case_year":"",'
+                '"court_name":"ตัดคำว่าศาลออก","day":"","month":"","year_2digits":"","case_type":"แพ่ง",'
+                '"plaintiff":"ชื่อโจทก์","defendant":"ชื่อจำเลย","petitioner_name":"ชื่อผู้ร้อง","occupation":"ทนายความ",'
+                '"body_lines":["บรรทัดที่ ๑","บรรทัดที่ ๒","บรรทัดที่ ๓","บรรทัดที่ ๔"],"signer_name":"ชื่อผู้ลงนาม"}'
+            )
 
-    pdf_bytes, filename = build_court_pdf_bytes(form_type, parsed_data)
-    doc_id = save_generated_pdf(pdf_bytes, filename)
-    base_url = (os.getenv("RENDER_EXTERNAL_URL") or host_url or "").rstrip("/")
-    download_url = f"{base_url}/download_pdf/{doc_id}"
+        schema_prompt = (
+            f"คำสั่ง: {user_text}\n"
+            f"สกัดข้อมูลใส่ JSON ตามโครงสร้างนี้เท่านั้น (ถ้าไม่ทราบให้ใส่ค่าว่าง \"\"):\n{fields_desc}"
+        )
 
-    form_label = {
-        "kamfong": "แบบพิมพ์คำฟ้อง (แบบ ๔)",
-        "kamrong": "แบบพิมพ์คำร้อง/คำแถลง/คำขอ (แบบ ๗)",
-        "baitang": "แบบพิมพ์ใบแต่งทนายความ (E-Filing)",
-    }.get(form_type, "แบบพิมพ์ศาล")
+        contents = history + [
+            types.Content(role="user", parts=[types.Part.from_text(text=schema_prompt)])
+        ]
+        parsed_data = {}
+        for model_name in get_candidate_models():
+            try:
+                resp = ai_client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.1,
+                    ),
+                )
+                raw_json = (
+                    (resp.text or "{}").strip().strip("`").removeprefix("json").strip()
+                )
+                loaded = json.loads(raw_json)
+                if isinstance(loaded, list) and loaded:
+                    parsed_data = loaded[0] if isinstance(loaded[0], dict) else {}
+                elif isinstance(loaded, dict):
+                    parsed_data = loaded
+                if parsed_data:
+                    break
+            except Exception as e:
+                print(f"⚠️ PDF JSON extract warning ({model_name}): {e}")
+                continue
 
-    return (
-        f"🏛️ น้อนหนูจัดทำไฟล์ PDF {form_label} ให้คุณครูเรียบร้อยแล้วค่ะ!\n\n"
-        f"• ศาล: ศาล{to_thai_num(parsed_data.get('court_name') or '-')}\n"
-        f"• คดีหมายเลขดำ: {to_thai_num(parsed_data.get('black_case_no') or '-')}/๒๕{to_thai_num(parsed_data.get('black_case_year') or '-')}\n"
-        f"• โจทก์: {to_thai_num(parsed_data.get('plaintiff') or '-')}\n"
-        f"• จำเลย: {to_thai_num(parsed_data.get('defendant') or '-')}\n\n"
-        f"📥 กดลิงก์นี้เพื่อเปิดดูและสั่งปริ้นท์ไฟล์ PDF ได้ทันทีค่ะ:\n{download_url}"
-    )
+        pdf_bytes, filename = build_court_pdf_bytes(form_type, parsed_data)
+        doc_id = save_generated_pdf(pdf_bytes, filename)
+        base_url = (os.getenv("RENDER_EXTERNAL_URL") or host_url or "").rstrip("/")
+        if base_url.startswith("http://") and "onrender.com" in base_url:
+            base_url = "https://" + base_url[len("http://") :]
+        download_url = f"{base_url}/download_pdf/{doc_id}"
+
+        form_label = {
+            "kamfong": "แบบพิมพ์คำฟ้อง (แบบ ๔)",
+            "kamrong": "แบบพิมพ์คำร้อง/คำแถลง/คำขอ (แบบ ๗)",
+            "baitang": "แบบพิมพ์ใบแต่งทนายความ (E-Filing)",
+        }.get(form_type, "แบบพิมพ์ศาล")
+
+        return (
+            f"🏛️ น้อนหนูจัดทำไฟล์ PDF {form_label} ให้คุณครูเรียบร้อยแล้วค่ะ!\n\n"
+            f"• ศาล: ศาล{to_thai_num(sget(parsed_data, 'court_name', '-'))}\n"
+            f"• คดีหมายเลขดำ: {to_thai_num(sget(parsed_data, 'black_case_no', '-'))}/๒๕{to_thai_num(sget(parsed_data, 'black_case_year', '-'))}\n"
+            f"• โจทก์: {to_thai_num(sget(parsed_data, 'plaintiff', '-'))}\n"
+            f"• จำเลย: {to_thai_num(sget(parsed_data, 'defendant', '-'))}\n\n"
+            f"📥 กดลิงก์นี้เพื่อเปิดดูและสั่งปริ้นท์ไฟล์ PDF ได้ทันทีค่ะ:\n{download_url}"
+        )
+    except Exception as err:
+        return f"⚠️ เกิดข้อผิดพลาดขณะสร้างไฟล์ PDF: {err}"
 
 
 # ==========================================
@@ -493,7 +519,7 @@ def get_candidate_models() -> list[str]:
     if cached_models:
         return cached_models
 
-    models = [PRIMARY_MODEL]
+    models = ["gemini-2.5-flash", "gemini-2.0-flash"]
     try:
         for m in ai_client.models.list():
             name = (getattr(m, "name", "") or "").replace("models/", "")
@@ -509,14 +535,6 @@ def get_candidate_models() -> list[str]:
                 models.append(name)
     except Exception as e:
         print(f"⚠️ Cannot list models: {e}")
-
-    for fallback in (
-        "gemini-3-flash-preview",
-        "gemini-2.5-flash",
-        "gemini-2.0-flash",
-    ):
-        if fallback not in models:
-            models.append(fallback)
 
     cached_models = models[:4]
     return cached_models
@@ -648,7 +666,7 @@ def download_generated_pdf(doc_id: str):
         item["bytes"],
         mimetype="application/pdf",
         headers={
-            "Content-Disposition": f"inline; filename*=UTF-8''{item['filename']}"
+            "Content-Disposition": "inline; filename=court_form.pdf"
         },
     )
 
@@ -683,7 +701,10 @@ def handle_text_message(event: MessageEvent):
             else:
                 user_text = "สวัสดีจ้าน้อนหนู รายงานตัวสั้นๆ ให้พี่ๆ ทนายความในกลุ่มฟังหน่อย"
     else:
-        user_text = raw_text
+        matched_wake = next((w for w in WAKE_WORDS if raw_text.startswith(w)), None)
+        user_text = (
+            raw_text[len(matched_wake) :].strip(" :,-") if matched_wake else raw_text
+        ) or raw_text
 
     with ApiClient(line_config) as api_client:
         line_bot_api = MessagingApi(api_client)
