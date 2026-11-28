@@ -116,8 +116,8 @@ def sget(data: dict, key: str, default: str = "") -> str:
 def _register_thai_font() -> str:
     """ลงทะเบียนฟอนต์ TH Sarabun สำหรับเขียนลงบนแบบพิมพ์ศาล PDF"""
     font_candidates = [
-        "THSarabunNew.ttf",
         "THSarabun/THSarabun.ttf",
+        "THSarabunNew.ttf",
         "THSarabunPSK.ttf",
         "Sarabun-Regular.ttf",
         r"C:\Windows\Fonts\THSarabunPSK.ttf",
@@ -163,7 +163,7 @@ def _clean_moradok_from_kamrong_bytes(raw_pdf: bytes) -> bytes:
 
 
 def build_court_pdf_bytes(form_type: str, data: dict) -> tuple[bytes, str]:
-    """สร้างไฟล์ PDF แบบพิมพ์ศาลตามประเภท: kamfong, kamrong, baitang"""
+    """สร้างไฟล์ PDF แบบพิมพ์ศาลตามประเภท: kamfong, kamrong, baitang (ปรับพิกัด Baseline ตรงเส้นประเป๊ะ)"""
     if not isinstance(data, dict):
         data = {}
 
@@ -187,125 +187,125 @@ def build_court_pdf_bytes(form_type: str, data: dict) -> tuple[bytes, str]:
 
     packet_p1 = io.BytesIO()
     c1 = canvas.Canvas(packet_p1, pagesize=A4)
-    c1.setFont(font_name, 15)
+    c1.setFont(font_name, 14)
     c1.setFillColorRGB(0.0, 0.08, 0.45)
 
     if form_type == "kamfong":
-        c1.drawString(452, 730, to_thai_num(sget(data, "black_case_no")))
-        c1.drawString(528, 730, to_thai_num(sget(data, "black_case_year")))
-        c1.drawString(325, 680, to_thai_num(sget(data, "court_name")))
-        c1.drawString(306, 655, to_thai_num(sget(data, "day")))
-        c1.drawString(375, 655, to_thai_num(sget(data, "month")))
-        c1.drawString(515, 655, to_thai_num(sget(data, "year_2digits")))
-        c1.drawString(315, 630, to_thai_num(sget(data, "case_type", "แพ่ง")))
-        c1.drawString(145, 605, to_thai_num(sget(data, "plaintiff")))
-        c1.drawString(145, 553, to_thai_num(sget(data, "defendant")))
-        c1.drawString(182, 509, to_thai_num(sget(data, "charge_or_claim")))
-        c1.drawString(155, 484, to_thai_num(sget(data, "claim_amount_baht")))
-        c1.drawString(355, 484, to_thai_num(sget(data, "claim_amount_satang", "-")))
+        c1.drawString(450, 734.5, to_thai_num(sget(data, "black_case_no")))
+        c1.drawString(524, 734.5, to_thai_num(sget(data, "black_case_year")))
+        c1.drawString(325, 685.5, to_thai_num(sget(data, "court_name")))
+        c1.drawString(306, 660.5, to_thai_num(sget(data, "day")))
+        c1.drawString(375, 660.5, to_thai_num(sget(data, "month")))
+        c1.drawString(515, 660.5, to_thai_num(sget(data, "year_2digits")))
+        c1.drawString(315, 635.5, to_thai_num(sget(data, "case_type", "แพ่ง")))
+        c1.drawString(145, 610.5, to_thai_num(sget(data, "plaintiff")))
+        c1.drawString(145, 558.5, to_thai_num(sget(data, "defendant")))
+        c1.drawString(182, 514.5, to_thai_num(sget(data, "charge_or_claim")))
+        c1.drawString(155, 489.5, to_thai_num(sget(data, "claim_amount_baht")))
+        c1.drawString(355, 489.5, to_thai_num(sget(data, "claim_amount_satang", "-")))
         c1.drawString(
-            178, 459, to_thai_num(sget(data, "plaintiff_full", sget(data, "plaintiff")))
+            178, 464.5, to_thai_num(sget(data, "plaintiff_full", sget(data, "plaintiff")))
         )
-        c1.drawString(472, 434, to_thai_num(sget(data, "plaintiff_race", "ไทย")))
-        c1.drawString(112, 410, to_thai_num(sget(data, "plaintiff_nationality", "ไทย")))
-        c1.drawString(195, 410, to_thai_num(sget(data, "plaintiff_occupation")))
-        c1.drawString(292, 410, to_thai_num(sget(data, "plaintiff_age", "-")))
-        c1.drawString(418, 410, to_thai_num(sget(data, "plaintiff_addr_no")))
-        c1.drawString(105, 383, to_thai_num(sget(data, "plaintiff_moo")))
-        c1.drawString(200, 383, to_thai_num(sget(data, "plaintiff_road")))
-        c1.drawString(385, 383, to_thai_num(sget(data, "plaintiff_soi")))
-        c1.drawString(135, 358, to_thai_num(sget(data, "plaintiff_subdistrict")))
-        c1.drawString(365, 358, to_thai_num(sget(data, "plaintiff_district")))
-        c1.drawString(115, 333, to_thai_num(sget(data, "plaintiff_province")))
-        c1.drawString(335, 333, to_thai_num(sget(data, "plaintiff_zipcode")))
+        c1.drawString(472, 439.5, to_thai_num(sget(data, "plaintiff_race", "ไทย")))
+        c1.drawString(112, 415.5, to_thai_num(sget(data, "plaintiff_nationality", "ไทย")))
+        c1.drawString(195, 415.5, to_thai_num(sget(data, "plaintiff_occupation")))
+        c1.drawString(292, 415.5, to_thai_num(sget(data, "plaintiff_age", "-")))
+        c1.drawString(418, 415.5, to_thai_num(sget(data, "plaintiff_addr_no")))
+        c1.drawString(105, 388.5, to_thai_num(sget(data, "plaintiff_moo")))
+        c1.drawString(200, 388.5, to_thai_num(sget(data, "plaintiff_road")))
+        c1.drawString(385, 388.5, to_thai_num(sget(data, "plaintiff_soi")))
+        c1.drawString(135, 363.5, to_thai_num(sget(data, "plaintiff_subdistrict")))
+        c1.drawString(365, 363.5, to_thai_num(sget(data, "plaintiff_district")))
+        c1.drawString(115, 338.5, to_thai_num(sget(data, "plaintiff_province")))
+        c1.drawString(335, 338.5, to_thai_num(sget(data, "plaintiff_zipcode")))
         c1.drawString(
-            128, 283, to_thai_num(sget(data, "defendant_full", sget(data, "defendant")))
+            128, 288.5, to_thai_num(sget(data, "defendant_full", sget(data, "defendant")))
         )
-        c1.drawString(472, 258, to_thai_num(sget(data, "defendant_race", "ไทย")))
-        c1.drawString(112, 234, to_thai_num(sget(data, "defendant_nationality", "ไทย")))
-        c1.drawString(195, 234, to_thai_num(sget(data, "defendant_occupation")))
-        c1.drawString(292, 234, to_thai_num(sget(data, "defendant_age", "-")))
-        c1.drawString(418, 234, to_thai_num(sget(data, "defendant_addr_no")))
-        c1.drawString(105, 207, to_thai_num(sget(data, "defendant_moo")))
-        c1.drawString(200, 207, to_thai_num(sget(data, "defendant_road")))
-        c1.drawString(385, 207, to_thai_num(sget(data, "defendant_soi")))
-        c1.drawString(135, 182, to_thai_num(sget(data, "defendant_subdistrict")))
-        c1.drawString(365, 182, to_thai_num(sget(data, "defendant_district")))
-        c1.drawString(115, 157, to_thai_num(sget(data, "defendant_province")))
-        c1.drawString(335, 157, to_thai_num(sget(data, "defendant_zipcode")))
+        c1.drawString(472, 263.5, to_thai_num(sget(data, "defendant_race", "ไทย")))
+        c1.drawString(112, 239.5, to_thai_num(sget(data, "defendant_nationality", "ไทย")))
+        c1.drawString(195, 239.5, to_thai_num(sget(data, "defendant_occupation")))
+        c1.drawString(292, 239.5, to_thai_num(sget(data, "defendant_age", "-")))
+        c1.drawString(418, 239.5, to_thai_num(sget(data, "defendant_addr_no")))
+        c1.drawString(105, 212.5, to_thai_num(sget(data, "defendant_moo")))
+        c1.drawString(200, 212.5, to_thai_num(sget(data, "defendant_road")))
+        c1.drawString(385, 212.5, to_thai_num(sget(data, "defendant_soi")))
+        c1.drawString(135, 187.5, to_thai_num(sget(data, "defendant_subdistrict")))
+        c1.drawString(365, 187.5, to_thai_num(sget(data, "defendant_district")))
+        c1.drawString(115, 162.5, to_thai_num(sget(data, "defendant_province")))
+        c1.drawString(335, 162.5, to_thai_num(sget(data, "defendant_zipcode")))
 
         body_lines = data.get("body_lines")
         if not isinstance(body_lines, list):
             body_lines = [str(body_lines)] if body_lines else []
-        p1_y = [82.0, 59.5]
+        p1_y = [87.5, 65.0]
         p1_x = [155.0, 80.0]
         for idx in range(min(2, len(body_lines))):
             c1.drawString(p1_x[idx], p1_y[idx], to_thai_num(body_lines[idx]))
 
     elif form_type == "baitang":
-        c1.drawString(448, 748, to_thai_num(sget(data, "black_case_no")))
-        c1.drawString(522, 748, to_thai_num(sget(data, "black_case_year")))
-        c1.drawString(455, 725, to_thai_num(sget(data, "red_case_no")))
-        c1.drawString(522, 725, to_thai_num(sget(data, "red_case_year")))
-        c1.drawString(355, 702, to_thai_num(sget(data, "court_name")))
-        c1.drawString(358, 679, to_thai_num(sget(data, "day")))
-        c1.drawString(415, 679, to_thai_num(sget(data, "month")))
-        c1.drawString(525, 679, to_thai_num(sget(data, "year_2digits")))
-        c1.drawString(325, 656, to_thai_num(sget(data, "case_type", "แพ่ง")))
-        c1.drawString(150, 611, to_thai_num(sget(data, "plaintiff")))
-        c1.drawString(150, 543, to_thai_num(sget(data, "defendant")))
+        c1.drawString(448, 753.0, to_thai_num(sget(data, "black_case_no")))
+        c1.drawString(526, 753.0, to_thai_num(sget(data, "black_case_year")))
+        c1.drawString(454, 730.0, to_thai_num(sget(data, "red_case_no")))
+        c1.drawString(526, 730.0, to_thai_num(sget(data, "red_case_year")))
+        c1.drawString(355, 707.0, to_thai_num(sget(data, "court_name")))
+        c1.drawString(358, 684.0, to_thai_num(sget(data, "day")))
+        c1.drawString(415, 684.0, to_thai_num(sget(data, "month")))
+        c1.drawString(525, 684.0, to_thai_num(sget(data, "year_2digits")))
+        c1.drawString(325, 661.0, to_thai_num(sget(data, "case_type", "แพ่ง")))
+        c1.drawString(150, 616.0, to_thai_num(sget(data, "plaintiff")))
+        c1.drawString(150, 548.5, to_thai_num(sget(data, "defendant")))
         c1.drawString(
-            125, 520, to_thai_num(sget(data, "appointing_party", sget(data, "defendant")))
+            125, 525.5, to_thai_num(sget(data, "appointing_party", sget(data, "defendant")))
         )
-        c1.drawString(130, 496, to_thai_num(sget(data, "lawyer_name")))
-        c1.drawString(192, 473, to_thai_num(sget(data, "lawyer_license")))
+        c1.drawString(130, 501.5, to_thai_num(sget(data, "lawyer_name")))
+        c1.drawString(192, 478.0, to_thai_num(sget(data, "lawyer_license")))
         c1.drawString(
             325,
-            297,
+            302.5,
             to_thai_num(
                 sget(data, "appointing_signer", sget(data, "appointing_party", sget(data, "defendant")))
             ),
         )
-        c1.drawString(325, 190, to_thai_num(sget(data, "lawyer_name")))
+        c1.drawString(325, 195.5, to_thai_num(sget(data, "lawyer_name")))
 
     else:
-        c1.drawString(105, 704, to_thai_num(sget(data, "petition_title", "คำร้องทั่วไป")))
-        c1.drawString(455, 709, to_thai_num(sget(data, "black_case_no")))
-        c1.drawString(535, 709, to_thai_num(sget(data, "black_case_year")))
-        c1.drawString(455, 674, to_thai_num(sget(data, "red_case_no")))
-        c1.drawString(535, 674, to_thai_num(sget(data, "red_case_year")))
-        c1.drawString(335, 640, to_thai_num(sget(data, "court_name")))
-        c1.drawString(318, 615, to_thai_num(sget(data, "day")))
-        c1.drawString(388, 615, to_thai_num(sget(data, "month")))
-        c1.drawString(525, 615, to_thai_num(sget(data, "year_2digits")))
-        c1.drawString(325, 590, to_thai_num(sget(data, "case_type", "แพ่ง")))
-        c1.drawString(150, 565, to_thai_num(sget(data, "plaintiff")))
-        c1.drawString(150, 513, to_thai_num(sget(data, "defendant")))
-        c1.drawString(188, 462, to_thai_num(sget(data, "petitioner_name")))
-        c1.drawString(122, 413, to_thai_num(sget(data, "race", "ไทย")))
-        c1.drawString(190, 413, to_thai_num(sget(data, "nationality", "ไทย")))
-        c1.drawString(256, 413, to_thai_num(sget(data, "occupation")))
-        c1.drawString(108, 386, to_thai_num(sget(data, "age", "-")))
-        c1.drawString(215, 386, to_thai_num(sget(data, "addr_no")))
-        c1.drawString(315, 386, to_thai_num(sget(data, "moo")))
-        c1.drawString(395, 386, to_thai_num(sget(data, "road")))
-        c1.drawString(140, 361, to_thai_num(sget(data, "soi")))
-        c1.drawString(302, 361, to_thai_num(sget(data, "subdistrict")))
-        c1.drawString(442, 361, to_thai_num(sget(data, "district")))
-        c1.drawString(120, 336, to_thai_num(sget(data, "province")))
-        c1.drawString(322, 336, to_thai_num(sget(data, "zipcode")))
+        c1.drawString(105, 709.0, to_thai_num(sget(data, "petition_title", "คำร้องทั่วไป")))
+        c1.drawString(455, 714.0, to_thai_num(sget(data, "black_case_no")))
+        c1.drawString(533, 714.0, to_thai_num(sget(data, "black_case_year")))
+        c1.drawString(455, 679.5, to_thai_num(sget(data, "red_case_no")))
+        c1.drawString(533, 679.5, to_thai_num(sget(data, "red_case_year")))
+        c1.drawString(335, 645.0, to_thai_num(sget(data, "court_name")))
+        c1.drawString(318, 620.0, to_thai_num(sget(data, "day")))
+        c1.drawString(388, 620.0, to_thai_num(sget(data, "month")))
+        c1.drawString(523, 620.0, to_thai_num(sget(data, "year_2digits")))
+        c1.drawString(325, 595.0, to_thai_num(sget(data, "case_type", "แพ่ง")))
+        c1.drawString(150, 570.0, to_thai_num(sget(data, "plaintiff")))
+        c1.drawString(150, 518.0, to_thai_num(sget(data, "defendant")))
+        c1.drawString(188, 467.0, to_thai_num(sget(data, "petitioner_name")))
+        c1.drawString(122, 418.0, to_thai_num(sget(data, "race", "ไทย")))
+        c1.drawString(190, 418.0, to_thai_num(sget(data, "nationality", "ไทย")))
+        c1.drawString(256, 418.0, to_thai_num(sget(data, "occupation")))
+        c1.drawString(108, 391.0, to_thai_num(sget(data, "age", "-")))
+        c1.drawString(215, 391.0, to_thai_num(sget(data, "addr_no")))
+        c1.drawString(315, 391.0, to_thai_num(sget(data, "moo")))
+        c1.drawString(395, 391.0, to_thai_num(sget(data, "road")))
+        c1.drawString(140, 366.0, to_thai_num(sget(data, "soi")))
+        c1.drawString(302, 366.0, to_thai_num(sget(data, "subdistrict")))
+        c1.drawString(442, 366.0, to_thai_num(sget(data, "district")))
+        c1.drawString(120, 341.0, to_thai_num(sget(data, "province")))
+        c1.drawString(322, 341.0, to_thai_num(sget(data, "zipcode")))
 
         body_lines = data.get("body_lines")
         if not isinstance(body_lines, list):
             body_lines = [str(body_lines)] if body_lines else []
-        p1_y = [253.0, 221.5, 190.0, 158.5]
+        p1_y = [258.0, 227.0, 195.5, 164.0]
         p1_x = [182.0, 88.0, 88.0, 88.0]
         for idx in range(min(4, len(body_lines))):
             c1.drawString(p1_x[idx], p1_y[idx], to_thai_num(body_lines[idx]))
 
         signer = sget(data, "signer_name", sget(data, "petitioner_name"))
         if signer:
-            c1.drawString(315, 34, to_thai_num(signer))
+            c1.drawString(315, 39.0, to_thai_num(signer))
 
     c1.save()
     packet_p1.seek(0)
@@ -319,7 +319,6 @@ def build_court_pdf_bytes(form_type: str, data: dict) -> tuple[bytes, str]:
     if form_type == "kamrong":
         raw_tpl = _clean_moradok_from_kamrong_bytes(raw_tpl)
 
-    # รองรับ pypdf 7.0.0+: ต้องนำหน้ากระดาษใส่ใน writer ก่อนสั่ง merge_page
     reader = PdfReader(io.BytesIO(raw_tpl))
     writer = PdfWriter()
     for p in reader.pages:
