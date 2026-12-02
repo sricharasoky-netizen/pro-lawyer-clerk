@@ -346,12 +346,33 @@ def save_generated_pdf(pdf_bytes: bytes, filename: str) -> str:
 
 
 def detect_pdf_form_request(user_text: str) -> str | None:
-    """ตรวจสอบว่าทนายสั่งให้สร้างไฟล์แบบพิมพ์ศาล PDF ชนิดใด"""
+    """ตรวจสอบว่าทนายสั่งให้สร้างไฟล์แบบพิมพ์ศาล PDF ชนิดใด (แยกจากโหมดข้อความล้วน อ.4)"""
     t = user_text.strip()
-    if any(
-        k in t
-        for k in ("สร้างไฟล์", "กรอกฟอร์ม", "ลงฟอร์ม", "ออกฟอร์ม", "ทำฟอร์ม", "สร้างฟอร์ม")
+    plain_text_overrides = (
+        "ข้อความล้วน",
+        "เนื้อหาล้วน",
+        "ไม่เอาฟอร์ม",
+        "ไม่ต้องใช้ฟอร์ม",
+        "อ.4",
+        "อ.๔",
+        "กด 5",
+        "กด ๕",
+    )
+    pdf_action_keywords = (
+        "สร้างไฟล์",
+        "กรอกฟอร์ม",
+        "ลงฟอร์ม",
+        "ออกฟอร์ม",
+        "ทำฟอร์ม",
+        "สร้างฟอร์ม",
+        "ขอไฟล์ pdf",
+    )
+    if any(p in t for p in plain_text_overrides) and not any(
+        k in t for k in pdf_action_keywords
     ):
+        return None
+
+    if any(k in t for k in pdf_action_keywords):
         if "ใบแต่งทนาย" in t:
             return "baitang"
         if "คำฟ้อง" in t:
@@ -393,7 +414,7 @@ def generate_court_pdf_reply(
 
         schema_prompt = (
             f"คำสั่ง: {user_text}\n"
-            f"สกัดข้อมูลใส่ JSON ตามโครงสร้างนี้เท่านั้น (ถ้าไม่ทราบให้ใส่ค่าว่าง \"\"):\n{fields_desc}"
+            f"สกัดข้อมูลใส่ JSON ตามโครงสร้างนี้เท่านั้น (ถ้าไม่ทราบให้ใส่ค่าว่าง \"\"): \n{fields_desc}"
         )
 
         contents = history + [
@@ -624,8 +645,18 @@ def generate_smart_reply(
     return f"⏳ ขณะนี้เซิร์ฟเวอร์ AI ต้นทางคิวแน่นชั่วคราว รบกวนเรียกน้อนหนูใหม่อีกครั้งนะคะ ({last_error[:100]})"
 
 
+def clean_line_text(text: str) -> str:
+    """ล้างเครื่องหมาย Markdown ออกเพื่อให้ก๊อปปี้จาก LINE ไปวางในฟอร์ม อ.4 ได้ทันที"""
+    if not text:
+        return ""
+    text = re.sub(r"```[a-zA-Z0-9_-]*\n?", "", text)
+    text = text.replace("**", "").replace("__", "")
+    text = re.sub(r"^#{1,6}\s*", "", text, flags=re.MULTILINE)
+    return text.strip()
+
+
 def split_text_for_line(text: str, max_length: int = 4500) -> list[str]:
-    text = text.strip() or "ขออภัยค่ะ ระบบไม่สามารถสร้างคำตอบได้ในขณะนี้ค่ะ"
+    text = clean_line_text(text) or "ขออภัยค่ะ ระบบไม่สามารถสร้างคำตอบได้ในขณะนี้ค่ะ"
     if len(text) <= max_length:
         return [text]
     chunks = []
